@@ -1,15 +1,19 @@
+use std::collections::HashMap;
+
 pub fn run() {
   vector();
   string();
   map();
+  iterate();
+  collection_iter();
 }
 
 fn vector() {
   let v: Vec<i32> = Vec::new();
   //[]
   println!("{v:?}");
-  let v = vec![1, 2, 3];
-  //[1, 2, 3]
+  let v = vec![0, 1, 2];
+  //[0, 1, 2]
   println!("{v:?}");
   let mut v = Vec::new();
   v.push(0);
@@ -17,102 +21,323 @@ fn vector() {
   //[0, 0]
   println!("{v:?}");
 
-  let Some(r0) = v.get(0) else {
-    return;
-  };
+  // Get Option<&T>, None for out-of-bounds, and `unwrap` panics for None.
+  let r0 = v.get(0).unwrap();
   //0
   println!("{r0}");
-  let Some(r1) = v.get_mut(1) else {
-    return;
-  };
+  // Get Option<&mut T>, None for out-of-bounds, and `unwrap` panics for None.
+  let r1 = v.get_mut(1).unwrap();
   *r1 = 1;
-  /* Still cause the mutable reference lifetime overlapped with others even though r0 points to a
-   * different elem
-  println!("{r0:?}");
+  /* Violate simultaneous references rules although r0 and r1 point to different elems
+  println!("{r0}");
   */
   //[0, 1]
   println!("{v:?}");
 
-  // Panic for out-of-bounds, auto-deref returned references
+  // Auto-deref returned references, panic for out-of-bounds
   v[0] = v[1];
-  //[1, 1]
-  println!("{v:?}");
-
-  // Iterate over references `in` a vector reference, whereas iterate over elems `in` a vector. Note
-  // that in `for elem in collection`, `collection` is moved due to implicit .into_iter(), and it's
-  // also assignment for `elem` to get the value.
-  for r in &v {
-    //1
-    println!("{r}");
-  }
-  for r in &mut v {
-    *r += 1;
-  }
-  //[2, 2]
-  println!("{v:?}");
+  //1, 1
+  println!("{}, {}", v[0], v[1]);
 }
 
 fn string() {
-  let data = "initial contents";
-  // From the Display trait
-  let _s = data.to_string();
-  // The method also works on a literal directly:
-  let _s = "initial contents".to_string();
-  let _s = String::from("initial contents");
-  //_s.push('l'); // 4 bytes Unicode as scalar values of `char`
-  //_s.push_str("bar");
-
-  let s1 = String::from("Hello, ");
-  let s2 = String::from("world!");
+  let mut s = "a".to_string();
+  // `char` is Unicode with 4 bytes.
+  s.push('😻');
+  s.push_str(", hello");
   // fn add(self, s: &str) -> String
-  let _s3 = s1 + &s2; // note s1 has been moved here and can no longer be used
-  let s1 = String::from("tic");
-  let s2 = String::from("tac");
-  let s3 = String::from("toe");
-  //let _s = s1 + "-" + &s2 + "-" + &s3;
-  // Auto-refs params like println! but returns String
-  let _s = format!("{s1}-{s2}-{s3}");
+  s = s + ", world";
+  // Like println! (auto-ref) but return String
+  s = format!("{s}!");
+  //a😻, hello, world!
+  println!("{s}");
 
-  /* Error: the type `str` cannot be indexed by `{integer}`
-  let h = s[0];
+  /* Error: the type str cannot be indexed by {integer}
+  let a = s[0];
   */
-  // Bytes, panic on part of a char's bytes, e.g. Error: end byte index 1 is not a char boundary;
-  // it is inside <some-char> (bytes 0..2 of string)
-  //let s = &hello[0..1];
-  // `char`s
-  for c in "Зд".chars() {
-    println!("{c}");
-  }
-  // Bytes
-  for b in "Зд".bytes() {
-    println!("{b}");
-  }
-  // Grapheme clusters needs 3rd-party crates, not provided by std.
-  //contains, replace
+  /* Slice on bytes, panic on part of any char's bytes, Error: end byte index 2 is not a char
+   * boundary; it is inside '😻' (bytes 1..5 of string)
+  let bytes = &s[1..2];
+  */
+  let bytes = &s[7..];
+  //hello, world!
+  println!("{bytes}");
+
+  //heooo
+  println!("{}", "hello".replace('l', "o"));
+  s.replace_range(0..1, "Hello, ");
+  //Hello, 😻, hello, world!
+  println!("{s}");
+  assert!(s.contains("ell"));
+  assert!(s.contains('😻'));
+  assert!(s.contains(&['a', 'e']));
+  assert!(s.contains(|c: char| c.is_alphabetic()));
+  assert!(!"😻💝".contains(|c: char| c.is_alphabetic()));
 }
 
 fn map() {
-  use std::collections::HashMap;
-  let mut scores = HashMap::new();
+  let mut m = HashMap::new();
   // Overwrite
-  scores.insert(String::from("Blue"), 10);
-  scores.insert(String::from("Yellow"), 50);
-  // The return value of the entry method is an enum called Entry that represents a value that might
-  // or might not exist. The or_insert method on Entry is defined to return a mutable reference to the value for the corresponding Entry key if that key exists, and if not, it inserts the parameter as the new value for this key and returns a mutable reference to the new value.
-  scores.entry(String::from("Yellow")).or_insert(50);
-  let team_name = String::from("Blue");
-  // get method returns an Option<&V>; copied to get an Option<i32> rather than an Option<&i32>;
-  // unwrap_or to set score to zero if scores doesn’t have an entry for the key.
-  let _score = scores.get(&team_name).copied().unwrap_or(0);
-  for (key, value) in &scores {
-    println!("{key}: {value}");
+  m.insert(String::from("key1"), 1);
+  m.insert(String::from("key2"), 2);
+  //{"key1": 1, "key2": 2}
+  println!("{m:?}");
+  // First get the Entry enum for the key, then insert the value only when that key doesn't exist,
+  // always return `&mut T` to the final payload
+  //1
+  println!("{}", m.entry(String::from("key1")).or_insert(10));
+  //10
+  println!("{}", m.entry(String::from("key3")).or_insert(10));
+  // Get Option<&V> (Option<&mut V> for get_mut)
+  //Some(10)
+  println!("{:?}", m.get("key3"));
+  //0
+  println!("{}", m.get("key4").copied().unwrap_or(0));
+}
+
+struct Range {
+  from: i32,
+  to: i32,
+}
+
+impl Iterator for Range {
+  type Item = i32;
+
+  fn next(&mut self) -> Option<Self::Item> {
+    if self.from > self.to {
+      None
+    } else {
+      let current = Some(self.from);
+      self.from += 1;
+      current
+    }
+  }
+}
+
+/*
+In the previous example, because `Range` yields integers on the fly without stored items, mutable
+reference iterators are inapplicable, while immutable reference iterators can simply yield `i32`
+since `i32` follows `Copy`. To demonstrate the complete pattern, `Pair<T>` with two stored items is
+used.
+*/
+#[derive(Debug)]
+struct Pair<T> {
+  first: T,
+  second: T,
+}
+
+// Item Iterators
+// Cursor
+struct PairIntoIter<T> {
+  // Items can't be moved behind a reference to the data in `next(&mut self)` — note that you can
+  // never take ownership via references and therefore can never move referenced data, so Option<T>
+  // with `take` is used to swap items instead of `Some(self.pair.<item>)` moving them.
+  pair: Pair<Option<T>>,
+  current: usize,
+}
+
+// Over T
+impl<T> Iterator for PairIntoIter<T> {
+  type Item = T;
+
+  fn next(&mut self) -> Option<Self::Item> {
+    let result = match self.current {
+      0 => self.pair.first.take(),
+      1 => self.pair.second.take(),
+      _ => None,
+    };
+    if self.current < 2 {
+      self.current += 1;
+    }
+    result
+  }
+}
+
+// For Pair<T>
+impl<T> IntoIterator for Pair<T> {
+  type Item = T;
+  type IntoIter = PairIntoIter<T>;
+
+  fn into_iter(self) -> Self::IntoIter {
+    PairIntoIter {
+      pair: Pair {
+        first: Some(self.first),
+        second: Some(self.second),
+      },
+      current: 0,
+    }
+  }
+}
+
+// Immutable Reference Iterators
+// Cursor
+struct PairIter<'a, T> {
+  pair: &'a Pair<T>,
+  current: usize,
+}
+
+// Over &T
+impl<'a, T> Iterator for PairIter<'a, T> {
+  type Item = &'a T;
+
+  // If the output has the same lifetime as the input, the output would be treated as a mutable
+  // reborrow from the input for lifetime checking, because `&mut self` implicitly reborrows the
+  // input. This would prevent `next` from being called on a mutable iterator reference again while
+  // the previous output is still to be used, due to simultaneous mutable references and reborrows
+  // rules. To avoid this, the trait specifies different lifetimes for the input and output:
+  // fn next(&'1 mut self) -> Option<&'a T>
+  fn next(&mut self) -> Option<Self::Item> {
+    let result = match self.current {
+      // &self.pair.first borrows `first` behind the `self` reference and therefore has the same
+      // lifetime as `self` ('1), but with Copy it can be copied into another lifetime ('a).
+      0 => Some(&self.pair.first),
+      1 => Some(&self.pair.second),
+      _ => None,
+    };
+    if self.current < 2 {
+      self.current += 1;
+    }
+    result
+  }
+}
+
+impl<T> Pair<T> {
+  fn iter(&self) -> PairIter<'_, T> {
+    PairIter {
+      pair: self,
+      current: 0,
+    }
+  }
+}
+
+// For &Pair<T>
+impl<'a, T> IntoIterator for &'a Pair<T> {
+  type Item = &'a T;
+  type IntoIter = PairIter<'a, T>;
+
+  fn into_iter(self) -> Self::IntoIter {
+    self.iter()
+  }
+}
+
+// Mutable Reference Iterators
+// Cursor
+struct PairIterMut<'a, T> {
+  // Without Copy, `&mut self.pair.<item>` with lifetime '1 can't be copied into another one with
+  // lifetime 'a in `next`, so Option<&'a mut T> with 'a used instead.
+  pair: Pair<Option<&'a mut T>>,
+  current: usize,
+}
+
+// Over `&mut T`
+impl<'a, T> Iterator for PairIterMut<'a, T> {
+  type Item = &'a mut T;
+
+  fn next(&mut self) -> Option<Self::Item> {
+    let result = match self.current {
+      0 => self.pair.first.take(),
+      1 => self.pair.second.take(),
+      _ => None,
+    };
+    if self.current < 2 {
+      self.current += 1;
+    }
+    result
+  }
+}
+
+impl<T> Pair<T> {
+  fn iter_mut(&mut self) -> PairIterMut<'_, T> {
+    PairIterMut {
+      pair: Pair {
+        first: Some(&mut self.first),
+        second: Some(&mut self.second),
+      },
+      current: 0,
+    }
+  }
+}
+
+// For `&mut Pair<T>`
+impl<'a, T> IntoIterator for &'a mut Pair<T> {
+  type Item = &'a mut T;
+  type IntoIter = PairIterMut<'a, T>;
+
+  fn into_iter(self) -> Self::IntoIter {
+    self.iter_mut()
+  }
+}
+
+fn iterate() {
+  let rng = Range { from: 0, to: 5 };
+  //0 //1 //2 //3 //4 //5
+  /* Equivalent to
+  // into_iter here returns `self`, to be explained later.
+  let mut iter = rng.into_iter();
+  while let Some(i) = iter.next() {
+  */
+  for i in rng {
+    println!("{i}");
   }
 
-  let text = "hello world wonderful world";
-  let mut map = HashMap::new();
-  // split_whitespace method returns an iterator over subslices
-  for word in text.split_whitespace() {
-    let count = map.entry(word).or_insert(0);
+  let mut pair = Pair {
+    first: String::from("hello"),
+    second: String::from("world"),
+  };
+  /* `pair` being moved
+  //hello //world
+  for s in pair {
+    println!("{s}");
+  }
+  */
+  //hello //world
+  for s in &pair {
+    println!("{s}");
+  }
+  for s in &mut pair {
+    s.push_str("!");
+  }
+  //Pair { first: "hello!", second: "world!" }
+  println!("{pair:?}");
+}
+
+fn collection_iter() {
+  let mut v1 = vec![String::from("hello"), String::from("world")];
+  let v2: Vec<_> = v1.iter().map(|x| format!("{x}!")).collect();
+  //["hello", "world"], ["hello!", "world!"]
+  println!("{v1:?}, {v2:?}");
+  let v2: Vec<_> = v1.iter_mut().map(|x| x.push_str("!")).collect();
+  //["hello!", "world!"], [(), ()]
+  println!("{v1:?}, {v2:?}");
+  let v2: Vec<_> = v1.into_iter().map(|x| format!("{x}!")).collect();
+  //["hello!!", "world!!"]
+  println!("{v2:?}");
+  // Unlike the closure in `map` takes `Self::Item`, the closure in `filter` takes `&Self::Item`.
+  let v2: Vec<_> = v2.into_iter().filter(|x| *x != "hello!!").collect();
+  //["world!!"]
+  println!("{v2:?}");
+  //3
+  println!("{}", vec![0, 1, 2].iter().sum::<i32>());
+
+  // `char`s
+  //😻 //💝
+  for c in "😻💝".chars() {
+    println!("{c}");
+  }
+  // Bytes
+  //240 //159 //152 //187 //240 //159 //146 //157
+  for b in "😻💝".bytes() {
+    println!("{b}");
+  }
+  // Grapheme clusters need 3rd-party crates, not provided by std.
+
+  let mut m = HashMap::new();
+  for word in "hello world wonderful world".split_whitespace() {
+    let count = m.entry(word).or_insert(0);
     *count += 1;
+  }
+  //hello: 1 //world: 2 //wonderful: 1
+  for (k, v) in m {
+    println!("{k}: {v}");
   }
 }
