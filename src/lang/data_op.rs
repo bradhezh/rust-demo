@@ -19,7 +19,10 @@ pub fn run() {
   match i {
     1 => structs::run(),
     2 => collection::run(),
-    3 => error::run(),
+    /*
+    3 => error::run(""),
+    */
+    3 => error::run("username"),
     4 => closure::run(),
     _ => return,
   }
