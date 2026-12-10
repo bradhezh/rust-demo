@@ -35,6 +35,10 @@ impl Label {
   }
 }
 
+/* Move
+#[derive(Debug)]
+*/
+/* Copy */
 #[derive(Debug, Clone, Copy)]
 // Tuple struct
 struct Pos(i32, i32);
@@ -45,22 +49,28 @@ struct AlwaysEqual;
 fn structs() {
   let _u = AlwaysEqual;
 
-  // Structs implementing Copy
   let pos1 = Pos(1, 1);
+  /* Copy (Always), equivalent to
+  let _x = pos1.0;
+  let _y = pos1.1;
+  */
   let Pos(_x, _y) = pos1;
-  // Copy
+  // Move (by default): pos1 invalidated
+  // Copy (Pos implements Copy)
   let mut pos2 = pos1;
   pos2.0 = 2;
   pos2.1 = 2;
-  //Pos(1, 1), Pos(2, 2)
-  println!("{pos1:?}, {pos2:?}");
+  //Pos(2, 2)
+  println!("{pos2:?}");
+  /* Move: pos1 is invalid. Error: borrow of moved value: pos1 */
+  // Copy: Pos(1, 1)
+  println!("{pos1:?}");
 
-  // Default Move
   let mut label1 = Label::new("Label 1", 100, 10);
   let label2 = Label::new("Label 2", 200, 20);
   //Label { _text: "Label 1", width: 100, height: 10 }
   println!("{label1:?}");
-  /* Move: label2 (or label2._text) invalidated, "Label 1" dropped */
+  /* Move: label2 (label2._text) invalidated, "Label 1" dropped */
   label1 = label2;
   /* Or (Partial Move)
   label1._text = label2._text;
@@ -68,9 +78,10 @@ fn structs() {
   label1 = Label { ..label2 };
   */
   // label1 is the owner of "Label 2".
-  //Label { _text: "Label 2", ...}
+  // Move or Partial Move with Copy for others: Label { _text: "Label 2", width: 200, height: 20 }
+  // Partial Move only: Label { _text: "Label 2", width: 100, height: 10 }
   println!("{label1:?}");
-  /* label2 (or label2._text) is invalid. Error: borrow of (partially) moved value: label2
+  /* label2 (label2._text) is invalid. Error: borrow of (partially) moved value: label2
   println!("{label2:?}");
   println!("{}", label2._text);
   // Partial Move: Other fields remain valid.

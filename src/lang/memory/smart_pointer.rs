@@ -1,5 +1,6 @@
 pub fn run() {
   trait_ptr();
+  data_box();
 }
 
 trait Speak {
@@ -47,4 +48,19 @@ fn trait_ptr() {
   // &*Box<Cat> -> &Cat -> &dyn Speak
   //Meow!
   converse(&*cat);
+}
+
+fn data_box() {
+  let s = String::from("hello");
+  //Type: Box<String>
+  let mut b = Box::new(s);
+  /*
+  //Type: Box<str>
+  let b = s.into_boxed_str();
+  */
+  /* String has push_str but str not */
+  b.push_str(", world");
+  // Box<String>: hello, world
+  // Box<str>: hello
+  println!("{b}");
 }
