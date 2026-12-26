@@ -12,9 +12,9 @@ fn ownership() {
   let s2 = String::from("world");
   //hello
   println!("{s1}");
-  // Move: s2 is invalidated as the original owner of "world"; "hello" losing its owner is dropped.
+  // Move: s2 is invalidated as the original owner of "world", whose subsequent owner is s1, whose
+  // previous heap value "hello" is dropped.
   s1 = s2;
-  // s1 is the owner of "world".
   //world
   println!("{s1}");
   /* s2 is invalid. Error: borrow of moved value: s2
@@ -58,12 +58,12 @@ fn refs(s: &str) {
   let s1 = s;
   */
   // Point to a static string value (&str)
+  let r2 = "this world ";
   /* Variables being mutable means their values can be changed, while references being mutable means
    * they should point to mutable data and can change its value. Static values aren't mutable.
    * Error: expected `&mut str`, found `&'static str`
   let r2: &mut str = "this world ";
   */
-  let r2 = "this world ";
   // Point to a static string value (&str)
   let r2 = &r2[5..10];
   //Hello, world!
